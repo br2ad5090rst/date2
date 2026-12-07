@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>약속 프로그램</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f6df5">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#1d2433;--sub:#6b7488;--pri:#4f6df5;--bd:#e3e6ef;--me:#4f6df5}
+@media (prefers-color-scheme:dark){:root{--bg:#14171f;--card:#1e2330;--tx:#eef0f6;--sub:#9aa3b8;--bd:#2f3647;--pri:#7b93ff;--me:#5a72e6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px}
+#home,#open,#join{max-width:520px;margin:0 auto}
+.room-grid{display:grid;grid-template-columns:1fr 230px;gap:12px;align-items:start}
+.side{position:sticky;top:12px}
+.side .card{margin:0}
+@media (max-width:600px){.room-grid{grid-template-columns:1fr}.side{position:static;order:-1}}
+h1{font-size:24px;text-align:center;margin:30px 0}
+.big{display:block;width:100%;padding:26px;margin-bottom:14px;border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);font-size:20px;font-weight:700;cursor:pointer}
+.big small{display:block;font-weight:400;color:var(--sub);font-size:13px;margin-top:6px}
+.big:hover{border-color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px;font-family:inherit}
+.btn{padding:11px 16px;border:0;border-radius:8px;background:var(--pri);color:#fff;font-size:15px;cursor:pointer}
+.btn.w{width:100%;margin-top:14px}
+.link{background:none;border:0;color:var(--sub);cursor:pointer;font-size:14px;padding:6px 0;margin-bottom:8px}
+.t{font-weight:700;font-size:17px}.m{color:var(--sub);font-size:13px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);color:var(--sub)}
+#chat{height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
+.msg{max-width:80%;padding:8px 11px;border-radius:12px;background:var(--bg);border:1px solid var(--bd);font-size:14px;word-break:break-word}
+.msg b{display:block;font-size:11px;color:var(--sub);margin-bottom:2px}
+.msg.me{align-self:flex-end;background:var(--me);color:#fff;border-color:var(--me)}
+.msg.me b{color:#dfe5ff}
+.sys{align-self:center;font-size:12px;color:var(--sub)}
+.send{display:flex;gap:8px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="home">
+  <h1>📅 약속 프로그램</h1>
+  <button class="big" onclick="go('open')">🚪 약속 열기<small>방 코드를 만들고 약속을 시작해요</small></button>
+  <button class="big" onclick="go('join')">🔑 약속 참가하기<small>방 코드를 입력하고 들어가요</small></button>
+</div>
+
+<div id="open" hidden>
+  <button class="link" onclick="go('home')">← 처음으로</button>
+  <div class="card">
+    <div class="t">약속 열기</div>
+    <label>방 코드 (영문/숫자 4~12자, 직접 만들어요)</label><input id="o-code" maxlength="12" placeholder="예: chicken77">
+    <label>약속 이름</label><input id="o-title" placeholder="예: 주말 치킨 모임">
+    <label>날짜</label><input id="o-date" type="date">
+    <label>시간</label><input id="o-time" type="time">
+    <label>장소</label><input id="o-place" placeholder="예: 강남역 2번 출구">
+    <label>기타 정보 (선택, 채팅창 오른쪽 위에 표시돼요)</label><textarea id="o-etc" rows="3" maxlength="200" placeholder="예: 준비물, 회비, 연락처 등"></textarea>
+    <label>내 이름</label><input id="o-name" maxlength="12">
+    <button class="btn w" onclick="createRoom()">방 만들기</button>
+  </div>
+</div>
+
+<div id="join" hidden>
+  <button class="link" onclick="go('home')">← 처음으로</button>
+  <div class="card">
+    <div class="t">약속 참가하기</div>
+    <label>방 코드</label><input id="j-code" maxlength="12" placeholder="받은 방 코드">
+    <label>내 이름</label><input id="j-name" maxlength="12">
+    <button class="btn w" onclick="joinRoom()">입장하기</button>
+  </div>
+</div>
+
+<div id="room" hidden>
+  <button class="link" onclick="leaveRoom()">← 방 나가기</button>
+  <div class="room-grid">
+    <div class="card" style="margin:0">
+      <div id="chat"></div>
+      <div class="send"><input id="c-in" placeholder="메시지 입력" maxlength="300"><button class="btn" onclick="sendMsg()">전송</button></div>
+    </div>
+    <div class="side"><div class="card">
+      <div class="t" id="r-title"></div>
+      <div class="m" id="r-info"></div>
+      <div class="m">방 코드: <b id="r-code"></b></div>
+      <div class="m" style="margin-top:10px">📝 기타 정보</div>
+      <div id="r-etc" style="font-size:14px;margin-top:2px;white-space:pre-wrap;word-break:break-word"></div>
+      <button class="btn w" id="notif-btn" style="padding:8px;font-size:13px" onclick="toggleNotif()">🔔 약속 당일 알림 받기</button>
+      <div id="etc-edit" hidden style="margin-top:8px">
+        <textarea id="r-etc-in" rows="3" maxlength="200" placeholder="기타 정보 입력"></textarea>
+        <button class="btn w" style="margin-top:6px;padding:8px" onclick="saveEtc()">정보 저장</button>
+      </div>
+      <div class="chips" id="r-members"></div>
+    </div></div>
+  </div>
+</div>
+
+</div>
+<script>
+var peer,conns=[],isHost=false,info={},members=[],msgs=[],myName="",code="";
+function $(i){return document.getElementById(i)}
+function go(v){["home","open","join","room"].forEach(function(s){$(s).hidden=s!==v})}
+function okCode(c){return /^[a-z0-9]{4,12}$/.test(c)}
+function reset(){
+  try{if(peer)peer.destroy()}catch(e){}
+  peer=null;conns=[];members=[];msgs=[];isHost=false;$("chat").innerHTML="";
+}
+function bcast(d){conns.forEach(function(c){try{c.send(d)}catch(e){}})}
+function addMsg(m){
+  msgs.push(m);draw(m);
+  if(isHost)bcast({t:"msg",m:m});
+}
+function draw(m){
+  var el=document.createElement("div");
+  if(m.s){el.className="sys";el.textContent=m.x}
+  else{
+    el.className="msg"+(m.n===myName?" me":"");
+    var b=document.createElement("b");b.textContent=m.n;
+    var s=document.createElement("span");s.textContent=m.x;
+    el.appendChild(b);el.appendChild(s);
+  }
+  var ch=$("chat");ch.appendChild(el);ch.scrollTop=ch.scrollHeight;
+}
+function drawMembers(){
+  $("r-members").innerHTML="";
+  members.forEach(function(n,i){
+    var s=document.createElement("span");s.className="badge";
+    s.textContent=(i===0?"👑 ":"")+n;$("r-members").appendChild(s);
+  });
+}
+function enter(){
+  $("r-title").textContent=info.title;
+  $("r-info").textContent="🗓 "+info.date+(info.time?" "+info.time:"")+(info.place?" · 📍 "+info.place:"");
+  $("r-code").textContent=code;
+  $("r-etc").textContent=info.etc||"(없음)";
+  $("etc-edit").hidden=!isHost;
+  if(hasNotif()&&Notification.permission==="granted")saveRem();
+  updBtn();
+  if(isHost)$("r-etc-in").value=info.etc||"";
+  drawMembers();go("room");
+}
+var REM="yakso_rem";
+function hasNotif(){return "Notification" in window}
+function remGet(){try{return JSON.parse(localStorage.getItem(REM))||[]}catch(e){return[]}}
+function remSet(a){try{localStorage.setItem(REM,JSON.stringify(a))}catch(e){}cachePut(a)}
+function cachePut(a){
+  if(!window.caches)return;
+  caches.open("yakso").then(function(c){return c.put(new URL("yakso-rem.json",location.href).href,new Response(JSON.stringify(a)))}).catch(function(){});
+}
+function regPeriodic(){
+  if(!navigator.serviceWorker)return;
+  navigator.serviceWorker.ready.then(function(r){if(r.periodicSync)return r.periodicSync.register("yakso-check",{minInterval:3600000})}).catch(function(){});
+}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function notify(t,b,tag){
+  var o={body:b,tag:tag};
+  if(navigator.serviceWorker&&navigator.serviceWorker.controller){
+    navigator.serviceWorker.ready.then(function(r){r.showNotification(t,o)}).catch(function(){});
+  }else{try{new Notification(t,o)}catch(e){}}
+}
+function isOn(){return remGet().some(function(r){return r.code===code})}
+function updBtn(){$("notif-btn").textContent=isOn()?"🔔 알림 켜짐 (누르면 끄기)":"🔔 약속 당일 알림 받기"}
+function saveRem(){
+  var a=remGet().filter(function(r){return r.code!==code});
+  a.push({code:code,title:info.title,date:info.date,time:info.time,place:info.place});
+  remSet(a);regPeriodic();checkRem();updBtn();
+}
+function toggleNotif(){
+  if(!hasNotif()){alert("이 브라우저는 알림을 지원하지 않아요.");return}
+  if(isOn()){remSet(remGet().filter(function(r){return r.code!==code}));updBtn();return}
+  Notification.requestPermission().then(function(p){
+    if(p==="granted")saveRem();
+    else alert("알림이 차단돼 있어요. 브라우저 설정에서 알림을 허용해 주세요.");
+    updBtn();
+  });
+}
+function askPerm(){if(hasNotif()&&Notification.permission==="default")Notification.requestPermission()}
+function checkRem(){
+  if(!hasNotif()||Notification.permission!=="granted")return;
+  var td=todayStr(),d=new Date(),hm=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+  var a=remGet().filter(function(r){return r.date>=td});
+  a.forEach(function(r){
+    if(r.date!==td)return;
+    if(!r.n1){r.n1=1;notify("📅 오늘은 약속 날이에요!",r.title+(r.time?" · "+r.time:"")+(r.place?" · "+r.place:""),r.code+"-day");if(r.time&&hm>r.time)r.n2=1}
+    if(r.time&&!r.n2&&hm>=r.time){r.n2=1;notify("⏰ 약속 시간이에요!",r.title+(r.place?" · "+r.place:""),r.code+"-time")}
+  });
+  remSet(a);
+}
+setInterval(checkRem,30000);checkRem();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
+function createRoom(){
+  var c=$("o-code").value.trim().toLowerCase(),n=$("o-name").value.trim(),t=$("o-title").value.trim(),d=$("o-date").value;
+  if(!okCode(c)){alert("방 코드는 영문/숫자 4~12자로 만들어 주세요.");return}
+  if(!n||!t||!d){alert("약속 이름, 날짜, 내 이름을 입력해 주세요.");return}
+  if(typeof Peer==="undefined"){alert("인터넷 연결이 필요해요.");return}
+  askPerm();reset();isHost=true;myName=n;code=c;
+  info={title:t,date:d,time:$("o-time").value,place:$("o-place").value.trim(),etc:$("o-etc").value.trim()};
+  members=[n];
+  peer=new Peer("yakso-"+c);
+  peer.on("open",function(){enter();addMsg({s:1,x:"방이 열렸어요. 방 코드 ["+c+"]를 친구에게 알려 주세요!"})});
+  peer.on("error",function(e){
+    if(e.type==="unavailable-id")alert("이미 사용 중인 방 코드예요. 다른 코드를 써 주세요.");
+    else alert("연결 오류: "+e.type);
+    reset();go("open");
+  });
+  peer.on("connection",function(cn){
+    cn.on("data",function(d){
+      if(d.t==="join"){
+        var nm=String(d.name||"").slice(0,12);
+        if(!nm||members.indexOf(nm)>-1){cn.send({t:"err",m:"이미 사용 중인 이름이에요."});setTimeout(function(){cn.close()},300);return}
+        cn.nm=nm;conns.push(cn);members.push(nm);
+        cn.send({t:"init",info:info,members:members,msgs:msgs});
+        bcast({t:"members",members:members});drawMembers();
+        addMsg({s:1,x:nm+"님이 입장했어요"});
+      }else if(d.t==="msg"&&cn.nm){
+        addMsg({n:cn.nm,x:String(d.x).slice(0,300)});
+      }
+    });
+    cn.on("close",function(){
+      if(!cn.nm)return;
+      conns=conns.filter(function(x){return x!==cn});
+      members=members.filter(function(x){return x!==cn.nm});
+      bcast({t:"members",members:members});drawMembers();
+      addMsg({s:1,x:cn.nm+"님이 나갔어요"});
+    });
+  });
+}
+function joinRoom(){
+  var c=$("j-code").value.trim().toLowerCase(),n=$("j-name").value.trim();
+  if(!okCode(c)||!n){alert("방 코드(영문/숫자 4~12자)와 이름을 입력해 주세요.");return}
+  if(typeof Peer==="undefined"){alert("인터넷 연결이 필요해요.");return}
+  askPerm();reset();myName=n;code=c;var got=false;
+  peer=new Peer();
+  peer.on("error",function(e){
+    alert(e.type==="peer-unavailable"?"그 코드의 방이 없어요.":"연결 오류: "+e.type);
+    reset();go("join");
+  });
+  peer.on("open",function(){
+    var cn=peer.connect("yakso-"+c,{reliable:true});
+    conns=[cn];
+    cn.on("open",function(){cn.send({t:"join",name:n})});
+    cn.on("data",function(d){
+      if(d.t==="init"){got=true;info=d.info;members=d.members;msgs=d.msgs;enter();msgs.forEach(draw)}
+      else if(d.t==="msg"){msgs.push(d.m);draw(d.m)}
+      else if(d.t==="members"){members=d.members;drawMembers()}
+      else if(d.t==="info"){info=d.info;$("r-etc").textContent=info.etc||"(없음)"}
+      else if(d.t==="err"){alert(d.m);reset();go("join")}
+    });
+    cn.on("close",function(){
+      if(!got)return;
+      alert("방이 닫혔어요. (개설자가 나갔어요)");reset();go("home");
+    });
+  });
+}
+function saveEtc(){
+  if(!isHost)return;
+  info.etc=$("r-etc-in").value.trim();
+  $("r-etc").textContent=info.etc||"(없음)";
+  bcast({t:"info",info:info});
+  addMsg({s:1,x:"기타 정보가 수정됐어요"});
+}
+function sendMsg(){
+  var x=$("c-in").value.trim();if(!x)return;
+  $("c-in").value="";
+  if(isHost)addMsg({n:myName,x:x});
+  else if(conns[0])conns[0].send({t:"msg",x:x});
+}
+function leaveRoom(){
+  if(isHost&&!confirm("개설자가 나가면 방이 닫혀요. 나갈까요?"))return;
+  reset();go("home");
+}
+$("c-in").addEventListener("keydown",function(e){if(e.key==="Enter")sendMsg()});
+</script>
+</body>
+</html>
